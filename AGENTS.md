@@ -67,7 +67,15 @@ Screencasts: analyzing shared videos / YouTube links works (`ffmpeg`, `yt-dlp`,
 `screencast-frames` — see `docs/android-screencasts.md`). Recording the phone's
 own screen is not possible from the sandbox (needs a Pi-Bolt MediaProjection
 feature or adb/scrcpy on a PC). Files shared by the user land in
-`/sdcard/Download` (readable + writable).
+`/sdcard/Download` (readable + writable) — or sometimes directly in the repo
+root as `screen-*.mp4`.
+
+**Screencast hygiene (standing rule):** screen recordings (`screen-*.mp4`) and
+their extracted frame dirs (`screen-*-frames/`) are debugging input, never
+project artifacts — **never commit them** (`*.mp4` is already gitignored; keep
+frame dirs out too). Once the issue a screencast documents is fixed and
+verified, **delete the video and its frames from the project** — don't let
+them pile up in the repo root.
 
 ## Commands
 

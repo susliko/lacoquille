@@ -12,6 +12,7 @@
 
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import type { JSX } from "solid-js";
+import { Portal } from "solid-js/web";
 import { fetchTopics, type TopicsCatalog } from "./topicsApi";
 import {
   GG_ABOUT,
@@ -341,7 +342,14 @@ export default function ProgressGrid(props: { visible: boolean; titled?: boolean
 
               <Show when={sheet()}>
                 {(s) => (
-                  <>
+                  /* Portal to <body>: the sheet lives inside <main>, and
+                     whenever main is a stacking context (its entrance
+                     fade, any transform) the sheet's z-70/71 is trapped
+                     under the tab bar's z-50 — the tab bar then paints
+                     OVER the scrim and hides the black CTA (seen on
+                     production 2026-11-29). From <body> the sheet always
+                     covers the bar, as the z-indexes intend. */
+                  <Portal>
                     <button
                       type="button"
                       class="gg-scrim"
@@ -364,7 +372,7 @@ export default function ProgressGrid(props: { visible: boolean; titled?: boolean
                         closeRef={(el) => (closeBtn = el)}
                       />
                     </section>
-                  </>
+                  </Portal>
                 )}
               </Show>
             </>
