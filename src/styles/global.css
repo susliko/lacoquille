@@ -1351,6 +1351,11 @@ article {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  /* the sheet is the only scroller while it's open: never chain an
+     edge-overscroll into the page behind, and claim vertical pans
+     outright so the gesture belongs to the list, not the document. */
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 
 .gg-group-head {

@@ -204,6 +204,18 @@ export default function ProgressGrid(props: { visible: boolean; titled?: boolean
     }
   };
 
+  /* Scroll lock: the overlay must never scroll the page behind it.
+     A touch/wheel on the scrim or on the sheet's chrome would chain
+     to the document scroller — cancel it (needs passive:false); only
+     gestures inside .gg-list keep their native scrolling. */
+  const lockScroll = (el: Element) => {
+    const block = (e: Event) => {
+      if (!(e.target as Element | null)?.closest?.(".gg-list")) e.preventDefault();
+    };
+    el.addEventListener("touchmove", block, { passive: false });
+    el.addEventListener("wheel", block, { passive: false });
+  };
+
   // ---- scope predicates: a cell lights up when it, its row or its column is open
   const isRow = (lv: string) => sheet()?.lv === lv && !sheet()?.fam;
   const isCol = (k: FamKey) => sheet()?.fam === k && !sheet()?.lv;
@@ -357,12 +369,14 @@ export default function ProgressGrid(props: { visible: boolean; titled?: boolean
                       aria-label="Close"
                       tabindex="-1"
                       onClick={closeSheet}
+                      ref={lockScroll}
                     />
                     <section
                       class="gg-sheet"
                       role="dialog"
                       aria-modal="true"
                       aria-labelledby="gg-sheet-title"
+                      ref={lockScroll}
                     >
                       <div class="gg-handle" aria-hidden="true" />
                       <SheetBody
