@@ -19,7 +19,7 @@ import type {
   TransformData,
 } from "./data";
 import { gradeAnswer, seqLoose } from "./grade";
-import PeekSheet from "./PeekSheet";
+import { theoryPathFor } from "./peek";
 import {
   AnswerField,
   EnterToContinue,
@@ -44,7 +44,7 @@ function Tail(props: {
   verdict: () => "ok" | "accent" | "miss" | null;
   answer?: string;
   rule: string[];
-  /** Feed topic slug — arms the peek when the rule sheet exists. */
+  /** Feed topic slug — links "Why?" to the topic's full theory page. */
   slug?: string;
   canCheck: () => boolean;
   check: () => void;
@@ -52,7 +52,7 @@ function Tail(props: {
   /** Provide for typing exercises — shows the accent keys while answering. */
   onAccent?: (c: string) => void;
 }) {
-  const [peek, setPeek] = createSignal(false);
+  const theory = () => theoryPathFor(props.slug);
   return (
     <>
       <Show when={props.verdict()}>
@@ -60,7 +60,7 @@ function Tail(props: {
           verdict={props.verdict()!}
           answer={props.answer}
           rule={props.rule}
-          onPeek={props.slug ? () => setPeek(true) : undefined}
+          theory={theory() ?? undefined}
         />
       </Show>
       <ExerciseFoot
@@ -79,17 +79,7 @@ function Tail(props: {
               }
         }
       />
-      <EnterToContinue enabled={!!props.verdict() && !peek()} onContinue={props.next} />
-      <Show when={peek()}>
-        <PeekSheet
-          slug={props.slug}
-          onClose={() => setPeek(false)}
-          onNext={() => {
-            setPeek(false);
-            props.next();
-          }}
-        />
-      </Show>
+      <EnterToContinue enabled={!!props.verdict()} onContinue={props.next} />
     </>
   );
 }

@@ -1,5 +1,5 @@
 /**
- * Rule-sheet content for the peek sheet + the teaching card, from
+ * Rule-sheet content for the exercise views, from
  * src/data/knowledge/rules.json (keyed by taxonomy entry id) — the
  * same material the Theory tab renders at /theory/t/<id>, shown
  * as-is: every rule with its own worked example, plus the exception
@@ -43,6 +43,16 @@ export function peekFor(slug: string | undefined): PeekContent | null {
   const sheet = RULES[entry.id];
   if (!sheet?.rules?.length) return null;
   return { entryId: entry.id, title: entry.name, rules: sheet.rules, exc: sheet.exc };
+}
+
+/** slug → full theory page path (/theory/t/<entryId>/), or null when
+ *  the slug has no taxonomy entry. The exercise views link "Why?"
+ *  straight to this page — the full sheet the Theory tab renders,
+ *  no intermediate sheet. */
+export function theoryPathFor(slug: string | undefined): string | null {
+  if (!slug) return null;
+  const entry = BY_SLUG.get(slug);
+  return entry ? `/theory/t/${entry.id}/` : null;
 }
 
 // ---- taught-topics ledger (teaching card shows once per topic) ----

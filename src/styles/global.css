@@ -1236,9 +1236,8 @@ article {
   border: 0;
   padding: 0;
   background: var(--scrim);
-  /* Above the tab bar (50), the sheet's own layer convention from
-     the peek sheet (session.css) — a sheet that dimmed under the
-     tabs would leave its bottom CTA visibly cut by the bar. */
+  /* Above the tab bar (50): a sheet that dimmed under the tabs
+     would leave its bottom CTA visibly cut by the bar. */
   z-index: 70;
 }
 
@@ -2930,7 +2929,7 @@ main.screen-enter { animation: screen-fade-in var(--dur-fade) var(--ease-emph-de
 :is(.ph-iconbtn, .ph-go, .gg-cell, .v-btn, .drill-btn, .drill-btn-ghost,
     .drill-submit, .drill-end-btn, .drill-accent, .drill-back, .drill-choice,
     .drill-continue, .ex-btn, .ex-close, .ex-teach-link, .ex-done-again,
-    .peek-cta, .peek-ghost, .km-cta, .km-tab, .deckchip, .cap-chip, .cap-link,
+    .km-cta, .km-tab, .deckchip, .cap-chip, .cap-link,
     .speed-pill, .person-pill, .mode-tab, .literary-toggle,
     .verb-dropdown-trigger, .verb-dropdown-item, .vrate, .back-link,
     .set-back, .vd-close, .vd-done-link, .nav-btn, .submit-btn, .retry-btn,
@@ -2941,7 +2940,7 @@ main.screen-enter { animation: screen-fade-in var(--dur-fade) var(--ease-emph-de
 :is(.ph-iconbtn, .ph-go, .gg-cell, .v-btn, .drill-btn, .drill-btn-ghost,
     .drill-submit, .drill-end-btn, .drill-accent, .drill-back, .drill-choice,
     .drill-continue, .ex-btn, .ex-close, .ex-teach-link, .ex-done-again,
-    .peek-cta, .peek-ghost, .km-cta, .km-tab, .deckchip, .cap-chip, .cap-link,
+    .km-cta, .km-tab, .deckchip, .cap-chip, .cap-link,
     .speed-pill, .person-pill, .mode-tab, .literary-toggle,
     .verb-dropdown-trigger, .verb-dropdown-item, .vrate, .back-link,
     .set-back, .vd-close, .vd-done-link, .nav-btn, .submit-btn, .retry-btn,
@@ -2958,7 +2957,7 @@ main.screen-enter { animation: screen-fade-in var(--dur-fade) var(--ease-emph-de
 :is(.ph-iconbtn, .ph-go, .gg-cell, .v-btn, .drill-btn, .drill-btn-ghost,
     .drill-submit, .drill-end-btn, .drill-accent, .drill-back, .drill-choice,
     .drill-continue, .ex-btn, .ex-close, .ex-teach-link, .ex-done-again,
-    .peek-cta, .peek-ghost, .km-cta, .km-tab, .deckchip, .cap-chip, .cap-link,
+    .km-cta, .km-tab, .deckchip, .cap-chip, .cap-link,
     .speed-pill, .person-pill, .mode-tab, .literary-toggle,
     .verb-dropdown-trigger, .verb-dropdown-item, .vrate, .back-link,
     .set-back, .vd-close, .vd-done-link, .nav-btn, .submit-btn, .retry-btn,
@@ -2969,7 +2968,7 @@ main.screen-enter { animation: screen-fade-in var(--dur-fade) var(--ease-emph-de
 :is(.ph-iconbtn, .ph-go, .gg-cell, .v-btn, .drill-btn, .drill-btn-ghost,
     .drill-submit, .drill-end-btn, .drill-accent, .drill-back, .drill-choice,
     .drill-continue, .ex-btn, .ex-close, .ex-teach-link, .ex-done-again,
-    .peek-cta, .peek-ghost, .km-cta, .km-tab, .deckchip, .cap-chip, .cap-link,
+    .km-cta, .km-tab, .deckchip, .cap-chip, .cap-link,
     .speed-pill, .person-pill, .mode-tab, .literary-toggle,
     .verb-dropdown-trigger, .verb-dropdown-item, .vrate, .back-link,
     .set-back, .vd-close, .vd-done-link, .nav-btn, .submit-btn, .retry-btn,

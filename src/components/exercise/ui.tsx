@@ -139,8 +139,8 @@ export function FeedbackPanel(props: {
   /** The correct answer, shown on a miss or accent near-miss. */
   answer?: string;
   rule: string[];
-  /** Opens the peek — the rule sheet over the feed. */
-  onPeek?: () => void;
+  /** Href of the topic's full theory page — "Why?" links there. */
+  theory?: string;
 }) {
   return (
     <div class="ex-feedback" classList={{ [`is-${props.verdict}`]: true }}>
@@ -157,10 +157,10 @@ export function FeedbackPanel(props: {
       <div class="ex-feedback-rule">
         <For each={props.rule}>{(line) => <p>{line}</p>}</For>
       </div>
-      <Show when={props.onPeek}>
-        <button type="button" class="ex-why" onClick={props.onPeek}>
+      <Show when={props.theory}>
+        <a class="ex-why" href={props.theory}>
           Why?
-        </button>
+        </a>
       </Show>
     </div>
   );
