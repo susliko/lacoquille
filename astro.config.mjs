@@ -53,6 +53,11 @@ try {
 export default defineConfig({
   integrations: [solidJs()],
   redirects: { ...knowledgeRedirects, ...verbRedirects, ...theoryRedirects },
+  // The dev toolbar docks a black pill at bottom-center — exactly where
+  // the tab bar's Practice item sits, and the phone WebView clips it
+  // half below the fold. It reads as a broken app button in the
+  // preview; production never renders it, so keep it off everywhere.
+  devToolbar: { enabled: false },
   // Inline the CSS into every page's HTML. A <link> stylesheet is one
   // more round-trip a cold machine or a flaky mobile connection can
   // lose — and the router swaps DOM in without waiting for it, so a

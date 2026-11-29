@@ -1248,8 +1248,11 @@ article {
   transform: translateX(-50%);
   width: 100%;
   max-width: var(--app-max);
-  max-height: 78vh;
-  max-height: 78dvh;
+  /* ~92% of the viewport — the topics list is the sheet's point,
+     so give it the room; the header, about box and CTA stay pinned
+     and only the list scrolls. */
+  max-height: 92vh;
+  max-height: 92dvh;
   background: var(--card);
   border-radius: 22px 22px 0 0;
   box-shadow: var(--shadow-2);
