@@ -1256,7 +1256,11 @@ article {
   background: var(--card);
   border-radius: 22px 22px 0 0;
   box-shadow: var(--shadow-2);
-  padding: 10px 20px 24px;
+  /* viewport-fit=cover runs the layout under the gesture pill
+     (env(safe-area-inset-bottom) = 24px here) — the CTA must clear
+     it, or the pill sits on the black button. The tab bar can't use
+     env() (Firefox drift, see its block); a transient sheet can. */
+  padding: 10px 20px calc(24px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   gap: 12px;
