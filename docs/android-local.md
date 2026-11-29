@@ -36,3 +36,39 @@ ln -sfn ~/projects/lacoquille/dist lacq/dist
 - The exec supervisor + loader quirks mean errors can look cryptic (`Bus error`,
   EACCES, "cannot execute") — first check `LD_LIBRARY_PATH`, then whether the binary
   is glibc-dynamic.
+
+## Chromium + agent-browser (installed 2026-11-29)
+
+`~/toolchains/chrome-root/` holds Debian trixie arm64 **chromium 156** plus its
+dependency closure (nss3, atk, cups, X11, pango/cairo, glib, dejavu fonts …),
+unpacked by `tools/fetch-chromium.py` from the trixie arm64 index (debs cached
+in `~/debs/`). glibc-core packages (libc6, libgcc-s1, libstdc++6, …) are
+deliberately skipped — the toolbox glibc must win (SIGBUS rule above).
+
+Two sandbox-specific patches, both required:
+
+1. **PT_INTERP rewrite** (python, see git history): chromium's interp
+   `/lib/ld-linux-aarch64.so.1` doesn't exist on-device; patched in place to
+   `/data/data/in.opensec.pibolt/files/usr/lib/ld-linux-aarch64.so.1` (fits as
+   an appended string at EOF — no data clobbered). With a *kernel-level* interp
+   the exec stays direct, so `/proc/self/exe` reports the real binary.
+2. **`exefix.so` LD_PRELOAD shim** (`tools/exefix.c`): the exec supervisor fakes
+   `/proc/self/exe` for every process anyway (node reports libnode_exe.so, etc.),
+   which breaks chromium's ICU/pak lookup (resolved via DIR_EXE) and its child
+   re-exec (`/proc/self/exe --type=utility`). The shim intercepts
+   readlink/readlinkat (incl. `_FORTIFY_SOURCE` `__readlink_chk` variants),
+   open/openat on `/proc/self/exe`, and the execve family, pointing them at
+   `REAL_EXE`.
+
+Run flags: `--no-sandbox` (no user namespaces on Android), `--disable-gpu`,
+`--disable-dev-shm-usage` (no /dev/shm), `FONTCONFIG_FILE` pointing at a
+chrome-root fonts.conf (dejapu fonts unpacked under
+`chrome-root/usr/share/fonts`).
+
+agent-browser (npm -g) drives this chromium over CDP, but its daemon
+self-spawn via `/proc/self/exe` breaks under the same supervisor fake — so the
+daemon must be started manually: `tools/agent-browser-daemon` (sets LD paths,
+shim, REAL_EXE, browser args, writes `~/.agent-browser/default.config`, and
+must run detached with stdin from /dev/null — it exits when stdin closes).
+Verified working: snapshots, screenshots, clicks, keys, wheel, eval against the
+SolidJS app served on :8080.

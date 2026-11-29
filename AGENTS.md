@@ -91,26 +91,33 @@ npx astro check  # Type-check .astro, .tsx, .ts files (run before committing)
 
 Node 22+ required.
 
-## Agent-browser testing
+## Agent-browser testing (Android sandbox)
 
-**Always use `npm run agent` for browser testing.** Never run servers manually.
+agent-browser is installed and works on this sandbox (verified: a11y snapshots,
+screenshots, clicks/keys/wheel on SolidJS islands, eval). Setup lives in
+`tools/`:
 
-> **Note:** Do not use `agent-browser snapshot`, `agent-browser click`, or `agent-browser screenshot` for SolidJS islands — these components hydrate client-side and elements may not exist in the DOM at evaluation time. Click/screenshot also won't work. For SolidJS pages, open the URL, use `--wait 5000` to let it hydrate, then verify via `agent-browser snapshot -i` if elements appear. If they don't, check SSR HTML with `curl` instead.
+- **One-time per session:** start the daemon detached, then use `agent-browser`
+  commands normally (it connects over the socket — never spawns its own daemon,
+  which the sandbox supervisor breaks):
 
-```sh
-npm run agent
-```
+  ```sh
+  setsid ~/projects/lacoquille/tools/agent-browser-daemon </dev/null >~/ab-daemon.log 2>&1 &
+  agent-browser open http://localhost:8080/ && agent-browser snapshot -i
+  ```
 
-This is a single command that:
-1. Builds the frontend to `dist/`
-2. Symlinks `dist/` → `lacq/dist/` (so the Rust backend can serve it)
-3. Starts the Rust backend on port 8080
-4. Waits for port 8080 to be ready
-5. Opens agent-browser and takes a snapshot
-
-If you need to do further testing after the initial snapshot, use agent-browser commands directly — the Rust backend keeps running.
-
-**Subagents cannot run browser tests** — they spawn without API key access and fail. Do all browser testing in the main session.
+- The daemon wrapper needs a backend serving `:8080` — `npm run agent` does not
+  exist on the sandbox; build + serve with the toolchain instead
+  (docs/android-local.md cold-start: `npm run build` + `~/toolchains/bin/lacq-server`).
+- The daemon dies when its stdin closes — always start it with `</dev/null` and
+  `setsid`, never as a bare background job.
+- Chromium = Debian trixie arm64 in `~/toolchains/chrome-root/`, PT_INTERP patched
+  to the on-device loader, plus `tools/exefix.so` (LD_PRELOAD shim): the sandbox
+  supervisor fakes `/proc/self/exe` for every process, which breaks chromium's
+  ICU/pak lookup and its child re-exec. Rebuild the prefix with
+  `tools/fetch-chromium.py` if ever needed.
+- Still true: islands need hydration time (`agent-browser wait 3000` after open)
+  before snapshot/click; SSR HTML via `curl` remains the fallback.
 
 ## GitHub Operations
 

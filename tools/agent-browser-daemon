@@ -1,0 +1,37 @@
+#!/data/data/in.opensec.pibolt/files/usr/bin/bash
+# agent-browser daemon for the Pi-Bolt Android sandbox.
+#
+# Why this wrapper exists (all four are load-bearing):
+# 1. agent-browser self-spawns its daemon via /proc/self/exe — which the
+#    sandbox supervisor fakes (it reports the loader, libld.so), so the
+#    self-spawn dies with "missing program name". Starting the daemon
+#    ourselves and letting the CLI connect over the socket avoids that.
+# 2. An externally-started daemon has no <session>.config (the spawning
+#    CLI normally writes it) — without it every CLI call kills + respawns.
+#    We write the default config ourselves.
+# 3. The daemon must be detached from stdio: it exits (code 0) when the
+#    job's stdin closes. Run via: setsid wrapper </dev/null &
+# 4. Chromium from the Debian arm64 package needs chrome-root libs
+#    (LD_LIBRARY_PATH), the exefix.so shim (the supervisor fakes
+#    /proc/self/exe, which breaks chromium's ICU/pak lookup and its
+#    child-process re-exec), --no-sandbox (no user namespaces), and
+#    --disable-dev-shm-usage (no /dev/shm).
+#
+# Chromium itself: ~/toolchains/chrome-root/usr/lib/chromium/chromium —
+# Debian trixie arm64 chromium + dependency closure unpacked with
+# tools/fetch-chromium.py, PT_INTERP patched to the on-device loader.
+HOME_DIR=/data/data/in.opensec.pibolt/files/home
+. ~/toolchains/env.sh
+export LD_LIBRARY_PATH="$HOME_DIR/toolchains/chrome-root/usr/lib/aarch64-linux-gnu:$HOME_DIR/toolchains/chrome-root/usr/lib/aarch64-linux-gnu/pulseaudio:$HOME_DIR/toolchains/chrome-root/lib/aarch64-linux-gnu:$LD_LIBRARY_PATH"
+export LD_PRELOAD="$HOME_DIR/toolchains/chrome-root/exefix.so"
+export REAL_EXE="$HOME_DIR/toolchains/chrome-root/usr/lib/chromium/chromium"
+export FONTCONFIG_FILE="$HOME_DIR/toolchains/chrome-root/etc/fonts/fonts.conf"
+export AGENT_BROWSER_EXECUTABLE_PATH="$REAL_EXE"
+export AGENT_BROWSER_ARGS="--no-sandbox,--disable-gpu,--disable-dev-shm-usage"
+export TMPDIR="$HOME_DIR/.cache/tmp"
+mkdir -p "$TMPDIR"
+export AGENT_BROWSER_DAEMON=1
+# The spawning CLI normally writes <session>.config; an externally-started
+# daemon must provide it itself or every CLI call kills + respawns it.
+printf '{"debug":false,"action_policy":null,"confirm_actions":[],"idle_timeout":3600000,"default_timeout":25000,"no_auto_dialog":false}\n' > "$HOME_DIR/.agent-browser/default.config"
+exec $HOME_DIR/.local/lib/node_modules/agent-browser/bin/agent-browser-linux-arm64
