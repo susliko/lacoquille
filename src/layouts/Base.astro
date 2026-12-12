@@ -1,6 +1,7 @@
 ---
 import { ClientRouter } from "astro:transitions";
 import TabBar from "../components/TabBar.astro";
+import CoachChat from "../components/chat/CoachChat";
 import "../styles/global.css";
 
 interface Props {
@@ -475,6 +476,12 @@ const cleanTitle = title.replace(/ — La Coquille$/, "").replace(/ · La Coquil
         <slot />
       </main>
       {tab && <TabBar active={tab} />}
+      <!-- Coach chat: OUTSIDE <main> on purpose — the router swaps main,
+           this tree persists across every navigation (transition:persist),
+           so the conversation and the open sheet ride along through tab
+           flips and pushed screens. That is what makes "ask about this
+           page" work from anywhere. -->
+      <CoachChat client:load transition:persist="coach-chat" />
     </div>
 
     <script>

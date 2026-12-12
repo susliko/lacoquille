@@ -19,6 +19,7 @@ pub fn routes() -> Router<Arc<AppState>> {
         .route("/api/exercises", get(exercises))
         .route("/api/exercises/topics", get(list_topics))
         .route("/api/exercises/feed", post(feed))
+        .route("/api/llm-proxy", post(llm_proxy))
 }
 
 async fn health() -> &'static str {
@@ -198,4 +199,73 @@ async fn feed(
         run_length: items.len(),
         items,
     }))
+}
+
+/* ── LLM CORS relay (stateless) ─────────────────────────────────── */
+
+/// The Coach chat calls the learner's own provider straight from the
+/// browser; when a provider's CORS preflight bites (the z.ai edge
+/// intermittently drops Access-Control headers — zai-org/feedback
+/// #590), the client retries through this route: a dumb streaming
+/// pipe. The key arrives in the request body, is attached to the
+/// upstream call, and is never logged or stored — this handler keeps
+/// no state and reads none.
+#[derive(Deserialize)]
+struct LlmProxyRequest {
+    url: String,
+    key: String,
+    body: serde_json::Value,
+}
+
+/// Providers the relay may forward to — exact host or subdomain of.
+/// Anything else (a custom endpoint) speaks CORS to the browser
+/// directly; the client always tries the direct path first.
+const LLM_RELAY_HOSTS: &[&str] = &[
+    "api.z.ai",
+    "api.minimax.io",
+    "api.minimax.cn",
+    "openrouter.ai",
+    "api.openai.com",
+];
+
+static RELAY_CLIENT: std::sync::LazyLock<reqwest::Client> = std::sync::LazyLock::new(|| {
+    reqwest::Client::builder()
+        // connect timeout only: the stream itself may legitimately run
+        // for as long as the model keeps generating
+        .connect_timeout(std::time::Duration::from_secs(15))
+        .build()
+        .expect("relay client")
+});
+
+async fn llm_proxy(
+    axum::Json(req): axum::Json<LlmProxyRequest>,
+) -> Result<axum::response::Response, StatusCode> {
+    let url = reqwest::Url::parse(&req.url).map_err(|_| StatusCode::BAD_REQUEST)?;
+    if url.scheme() != "https" {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let host = url.host_str().unwrap_or_default();
+    let allowed = LLM_RELAY_HOSTS
+        .iter()
+        .any(|h| host == *h || host.ends_with(&format!(".{}", h)));
+    if !allowed {
+        return Err(StatusCode::FORBIDDEN);
+    }
+
+    let upstream = RELAY_CLIENT
+        .post(url)
+        .bearer_auth(&req.key)
+        .json(&req.body)
+        .send()
+        .await
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+
+    let status = upstream.status();
+    let mut builder = axum::response::Response::builder().status(status.as_u16());
+    if let Some(ct) = upstream.headers().get(reqwest::header::CONTENT_TYPE) {
+        builder = builder.header("content-type", ct);
+    }
+    builder
+        .body(axum::body::Body::from_stream(upstream.bytes_stream()))
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
