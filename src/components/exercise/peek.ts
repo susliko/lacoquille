@@ -1,14 +1,16 @@
 /**
- * Rule-sheet content for the exercise views, from
- * src/data/knowledge/rules.json (keyed by taxonomy entry id) — the
- * same material the Theory tab renders at /theory/t/<id>, shown
- * as-is: every rule with its own worked example, plus the exception
- * when the sheet carries one. No editorial slicing: the full sheet
- * is the content (2026-11 simplification).
+ * Theory handoff for the exercise views, from
+ * src/data/knowledge/rules.json (keyed by taxonomy entry id). The
+ * feed's teach screen no longer re-renders the sheet inline — it
+ * hands off to the topic's real page at /theory/t/<id>, the same
+ * material the Theory tab renders, with no editorial slicing. This
+ * module carries what the handoff card shows (title, blurb) plus the
+ * slug→entry wiring, and the taught-topics ledger. The Coach chat's
+ * inline peek card still reads the full sheet from here.
  */
 
 import rulesJson from "../../data/knowledge/rules.json";
-import { TAXONOMY } from "../progress/taxonomy";
+import taxonomyJson from "../../data/knowledge/taxonomy.json";
 
 export interface PeekRule {
   h?: string;
@@ -21,6 +23,8 @@ export interface PeekRule {
 export interface PeekContent {
   entryId: string;
   title: string;
+  /** One-line topic summary from the taxonomy row. */
+  blurb: string;
   /** The complete rule sheet, as authored. */
   rules: PeekRule[];
   /** The sheet's exception note, when it has one. */
@@ -32,9 +36,17 @@ const RULES = rulesJson as Record<
   { rules: Array<{ h?: string; p: string; ex?: { fr: string; en: string } }>; exc?: string }
 >;
 
+interface TaxRow {
+  id: string;
+  name: string;
+  blurb: string;
+  slugs: string[];
+}
+
 /** slug → taxonomy entry (one slug may map to two rows; first wins). */
-const BY_SLUG = new Map<string, { id: string; name: string }>();
-for (const e of TAXONOMY) for (const s of e.slugs) if (!BY_SLUG.has(s)) BY_SLUG.set(s, { id: e.id, name: e.name });
+const BY_SLUG = new Map<string, { id: string; name: string; blurb: string }>();
+for (const e of taxonomyJson as TaxRow[])
+  for (const s of e.slugs) if (!BY_SLUG.has(s)) BY_SLUG.set(s, { id: e.id, name: e.name, blurb: e.blurb });
 
 export function peekFor(slug: string | undefined): PeekContent | null {
   if (!slug) return null;
@@ -42,7 +54,7 @@ export function peekFor(slug: string | undefined): PeekContent | null {
   if (!entry) return null;
   const sheet = RULES[entry.id];
   if (!sheet?.rules?.length) return null;
-  return { entryId: entry.id, title: entry.name, rules: sheet.rules, exc: sheet.exc };
+  return { entryId: entry.id, title: entry.name, blurb: entry.blurb, rules: sheet.rules, exc: sheet.exc };
 }
 
 /** slug → full theory page path (/theory/t/<entryId>/), or null when

@@ -264,6 +264,9 @@ export default function EndlessFeed() {
                 <TeachCard
                   slug={slug}
                   onDone={() => {
+                    // Teaching happened: skip = taught, read = the theory
+                    // page is opening and the resumed run drills, not
+                    // re-teaches.
                     markTaught(slug);
                     setTeachSlug(null);
                   }}
@@ -277,10 +280,13 @@ export default function EndlessFeed() {
   );
 }
 
-/* ── Teaching card (handoff §5) ──────────────────────────────
-   A topic's first appearance shows the theory page's content
-   as-is — every rule with its worked example, plus the exception —
-   built from the same rule sheets the Theory tab renders.
+/* ── Teaching handoff (handoff §5) ────────────────────────────
+   A topic's first appearance hands off to its real theory page —
+   /theory/t/<id>, the full sheet with the Theory tab's styling,
+   see-also links and the conjugation-table link — instead of
+   re-rendering the sheet inline in the exercise shell. The page's
+   "Practice this lesson →" CTA (and plain browser back) return to
+   the feed, which resumes with a fresh run at the same focus.
    Cold-testing a brand-new topic guarantees a failure —
    demoralising, not useful. */
 
@@ -298,39 +304,13 @@ function TeachCard(props: { slug: string; onDone: () => void }) {
           <>
             <div class="ex-teach-eyebrow">Before you start</div>
             <h2 class="ex-teach-title">{b().title}</h2>
-            <For each={b().rules}>
-              {(r, i) => (
-                <article class="ex-teach-rule">
-                  <span class="ex-teach-n" aria-hidden="true">{i() + 1}</span>
-                  <div class="ex-teach-rule-body">
-                    <Show when={r.h}><b class="ex-teach-h">{r.h}</b></Show>
-                    <p innerHTML={r.p} />
-                    <Show when={r.ex}>
-                      {(ex) => (
-                        <div class="ex-teach-ex">
-                          <span class="ex-teach-fr" innerHTML={ex().fr} />
-                          <span class="ex-teach-en">{ex().en}</span>
-                        </div>
-                      )}
-                    </Show>
-                  </div>
-                </article>
-              )}
-            </For>
-            <Show when={b().exc}>
-              {(exc) => (
-                <div class="ex-teach-exc">
-                  <b>Exception</b>
-                  <p>{exc()}</p>
-                </div>
-              )}
-            </Show>
-            <div class="ex-teach-foot">
-              <a class="ex-teach-link" href={`/theory/t/${b().entryId}`}>
-                Full page
+            <p class="ex-teach-note">{b().blurb}</p>
+            <div class="ex-teach-actions">
+              <a class="ex-btn ex-teach-read" href={`/theory/t/${b().entryId}/`} onClick={props.onDone}>
+                Read the full lesson
               </a>
-              <button type="button" class="ex-btn" onClick={props.onDone}>
-                Got it
+              <button type="button" class="ex-teach-skip" onClick={props.onDone}>
+                Skip — drill me now
               </button>
             </div>
           </>

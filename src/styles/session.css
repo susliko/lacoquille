@@ -712,7 +712,7 @@ main {
 .ex-feedback.is-accent { background: var(--ok-bg); }
 .ex-feedback.is-accent .ex-feedback-title { color: var(--ok-ink); }
 
-/* ── Teaching card (handoff §5) ───────────────────────────────── */
+/* ── Teaching handoff (handoff §5) ─────────────────────────── */
 .ex-teach-eyebrow {
   font-size: var(--t-2xs);
   font-weight: 800;
@@ -726,82 +726,32 @@ main {
   font-weight: 800;
   letter-spacing: -0.01em;
 }
-/* One rule = one numbered block, the theory page's km-rule
-   structure carried into the feed (number, heading, text, example). */
-.ex-teach-rule {
-  display: flex;
-  gap: 10px;
-  margin-bottom: 14px;
-}
-.ex-teach-n {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-  font-size: var(--t-xs, 12px);
-  font-weight: 800;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.ex-teach-rule-body { flex: 1; min-width: 0; }
-.ex-teach-h {
-  display: block;
-  font-size: var(--t-sm);
-  font-weight: 800;
-  color: var(--ink);
-  margin-bottom: 2px;
-}
-.ex-teach-rule-body p {
-  margin: 0;
+/* The handoff card does not re-render the sheet — it points at the
+   topic's real theory page, which carries the full sheet. */
+.ex-teach-note {
+  margin: 0 0 24px;
   font-size: var(--t-base);
   line-height: 1.55;
   color: var(--muted);
 }
-.ex-teach-ex {
+.ex-teach-actions {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 12px 14px;
-  border-radius: var(--r-lg);
-  background: var(--hint);
-  margin-top: 8px;
-}
-.ex-teach-fr { font-weight: 700; color: var(--ink); }
-.ex-teach-en { font-size: var(--t-sm); color: var(--hint-ink); }
-.ex-teach-exc {
-  padding: 12px 14px;
-  border-radius: var(--r-lg);
-  background: var(--no-bg);
-  margin-bottom: 14px;
-}
-.ex-teach-exc b {
-  display: block;
-  font-size: var(--t-xs, 12px);
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--review-text);
-  margin-bottom: 2px;
-}
-.ex-teach-exc p {
-  margin: 0;
-  font-size: var(--t-base);
-  line-height: 1.55;
-  color: var(--muted);
-}
-.ex-teach-foot {
-  display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 6px;
 }
-.ex-teach-link {
+.ex-teach-read {
+  width: 100%;
+  text-align: center;
+  text-decoration: none;
+}
+.ex-teach-skip {
+  background: none;
+  border: none;
+  padding: 10px 14px;
   font-size: var(--t-sm);
   font-weight: 700;
   color: var(--muted);
-  padding: 10px 0;
+  cursor: pointer;
 }
-.ex-teach-link:hover { color: var(--ink); }
+.ex-teach-skip:hover { color: var(--ink); }
