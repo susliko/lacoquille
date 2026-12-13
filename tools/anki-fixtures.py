@@ -193,6 +193,12 @@ def schema18_db(with_cloze=True):
     c.execute("INSERT INTO notetypes VALUES (?,?,0,0,?)", (MID, "Basic", basic_cfg))
     c.execute("INSERT INTO notetypes VALUES (?,?,0,0,?)", (mid_cloze, "Cloze French", cloze_cfg))
     c.execute("INSERT INTO notetypes VALUES (?,?,0,0,?)", (mid_rev, "Basic (and reversed card)", basic_cfg))
+    # a 3-field vocab layout with a dedicated example field
+    # (French / Phrase / English) — the classic vocab deck the import
+    # must keep unmangled: translation on the card's back, the phrase
+    # in its separate cx slot
+    mid_ex = MID + 11
+    c.execute("INSERT INTO notetypes VALUES (?,?,0,0,?)", (mid_ex, "Vocab + example", basic_cfg))
     # a 3-field vocab layout (front / audio / answer) — the case where
     # "back = field 1" puts the wrong language on both sides; the
     # template formats are what the default mapping must believe
@@ -202,6 +208,8 @@ def schema18_db(with_cloze=True):
     c.execute("INSERT INTO fields VALUES (?,1,'Back Extra','{}')", (mid_cloze,))
     for i, name in enumerate(["Front", "Back"]):
         c.execute("INSERT INTO fields VALUES (?,?,?,'{}')", (mid_rev, i, name))
+    for i, name in enumerate(["French", "Phrase", "English"]):
+        c.execute("INSERT INTO fields VALUES (?,?,?,'{}')", (mid_ex, i, name))
     # template configs: real protobuf for most, one JSON to exercise
     # the fallback path
     c.execute("INSERT INTO templates VALUES (?,?,?,?)", (MID, 0, "Card 1", tmpl_config_pb("{{Front}}{{Sound}}", "{{FrontSide}}<hr id=answer>{{English}}")))
@@ -209,6 +217,9 @@ def schema18_db(with_cloze=True):
     c.execute("INSERT INTO templates VALUES (?,?,?,?)", (mid_cloze, 0, "Cloze", tmpl_config_pb("{{cloze:Text}}", "{{cloze:Text}}<br>{{Back Extra}}")))
     c.execute("INSERT INTO templates VALUES (?,?,?,?)", (mid_rev, 0, "Card 1", tmpl_config_pb("{{Front}}", "{{FrontSide}}<hr id=answer>{{Back}}")))
     c.execute("INSERT INTO templates VALUES (?,?,?,?)", (mid_rev, 1, "Card 2", tmpl_config_pb("{{Back}}", "{{FrontSide}}<hr id=answer>{{Front}}")))
+    # the example renders after the translation on the answer side —
+    # it is part of afmt, but it maps to its own card slot
+    c.execute("INSERT INTO templates VALUES (?,?,?,?)", (mid_ex, 0, "Card 1", tmpl_config_pb("{{French}}", "{{FrontSide}}<hr id=answer>{{English}}<br>{{Phrase}}")))
     c.execute("INSERT INTO decks VALUES (1,'Default',0,0,'{}','{}','{}')")
     c.execute("INSERT INTO decks VALUES (?,'French::Core 2k',0,0,'{}','{}','{}')", (DID,))
     notes = [
@@ -227,6 +238,10 @@ def schema18_db(with_cloze=True):
             "La souris\x1fMouse<details><summary>Exemple</summary>La souris mange du fromage.</details>",
             "La souris",
         ),
+        # the example-field note: translation and phrase live in
+        # separate fields, in that afmt order (Phrase before English —
+        # the case where "first answer field" grabs the phrase)
+        (1700000000014, "guidG", mid_ex, "un chat\x1fLe chat dort.\x1fa cat", "un chat"),
     ]
     for nid, guid, mid, flds, sfld in notes:
         c.execute("INSERT INTO notes VALUES (?,?,?,?,0,'',?,?,0,0,'')", (nid, guid, mid, 0, flds, sfld))
@@ -251,6 +266,11 @@ def schema18_db(with_cloze=True):
         "INSERT INTO cards (id, nid, did, ord, mod, usn, type, queue, due, ivl, factor, reps, lapses)"
         " VALUES (?,?,?,?,0,0,?,?,?,?,?,?,?)",
         (1700000900014, 1700000000013, DID, 1, 2, 2, 1234, 321, 2650, 9, 0),
+    )
+    c.execute(
+        "INSERT INTO cards (id, nid, did, ord, mod, usn, type, queue, due, ivl, factor, reps, lapses)"
+        " VALUES (?,?,?,?,0,0,?,?,?,?,?,?,?)",
+        (1700000900015, 1700000000014, DID, 0, 2, 2, 21, 21, 2500, 5, 0),
     )
     c.execute(
         "INSERT INTO revlog VALUES (1593000000000,1700000900011,0,3,30,20,2350,5100,0)"

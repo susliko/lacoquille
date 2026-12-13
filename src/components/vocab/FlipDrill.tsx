@@ -44,6 +44,30 @@ const Undo = () => (
   </svg>
 );
 
+/** The example renders as its own block, the word bolded where it
+ *  sits in the sentence (prototype .cx). Best effort: the card's
+ *  word first, then its bare headword; plain text if neither is in
+ *  the sentence. Text nodes only — example text is never markup. */
+function cxParts(cx: string, word: string): Array<{ t: string; b?: boolean }> {
+  const hit = (w: string): Array<{ t: string; b?: boolean }> | null => {
+    if (!w) return null;
+    const re = new RegExp(
+      `(^|[^a-zà-öø-ÿœæ])(${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})([^a-zà-öø-ÿœæ]|$)`,
+      "i",
+    );
+    const m = re.exec(cx);
+    if (!m) return null;
+    const at = m.index + m[1].length;
+    return [
+      { t: cx.slice(0, at) },
+      { t: cx.slice(at, at + w.length), b: true },
+      { t: cx.slice(at + w.length) },
+    ];
+  };
+  const bare = word.toLowerCase().replace(/^(?:le|la|les|l'|un|une|des|du|d'|de)\s+/, "").replace(/^[a-z]'/, "");
+  return hit(word) ?? hit(bare) ?? [{ t: cx }];
+}
+
 export default function FlipDrill() {
   const [queue, setQueue] = createSignal<VocabCard[]>([]);
   const [i, setI] = createSignal(0);
@@ -150,7 +174,13 @@ export default function FlipDrill() {
                 <span class="vback">{back()}</span>
               </Show>
               <Show when={cx()}>
-                <span class="vcx">…with <b>{cx()}</b></span>
+                {/* translation above, example below — never one run-on
+                    string (imports fill cx since the example slot) */}
+                <span class="vcx">
+                  <For each={cxParts(cx(), card()?.word || front())}>
+                    {(p) => (p.b ? <b>{p.t}</b> : p.t)}
+                  </For>
+                </span>
               </Show>
               <span class="vfront-sm">{front()}</span>
             </span>

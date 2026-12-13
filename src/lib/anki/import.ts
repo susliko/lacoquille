@@ -15,11 +15,15 @@
  *     separate schedules, exactly as Anki drills them.
  *   · cloze → the first deletion becomes the card.
  *
- * Side-aware cleaning: a field can embed a collapsed <details>
- * example (a popular vocab-deck pattern). On the answer side it
- * unwraps to its content — what Anki shows expanded. On the question
- * side it is stripped entirely — a reversed card must never show the
- * answer hidden in its own front.
+ * Side-aware cleaning, and the example is its own card slot: a
+ * field can embed a collapsed <details> example (a popular vocab-
+ * deck pattern) — on the answer side that content becomes cx (what
+ * Anki shows expanded), on the question side it is stripped
+ * entirely (a reversed card must never show the answer hidden in
+ * its own front). Note types with a dedicated example field
+ * ("Example", "Phrase", …) map it through the third mapping slot;
+ * a translation and its example arrive unmangled, each in its own
+ * place on the flipped card.
  */
 
 import type { AnkiCollection, AnkiCardState, AnkiNotetypeInfo, AnkiTemplateSides } from "./collection";
@@ -28,6 +32,9 @@ import { wordKey } from "../word";
 export interface FieldChoice {
   front: number;
   back: number;
+  /** Optional example/context field — the card's separate cx slot.
+   *  Absent or -1 = none. Auto-picked by name in defaultMapping. */
+  example?: number;
 }
 
 /** Notetype id → chosen fields (single-direction note types only). */
@@ -36,6 +43,9 @@ export type FieldMapping = Record<number, FieldChoice>;
 export interface PlannedCard {
   front: string;
   back: string;
+  /** Example / context sentence — kept separate from the translation
+   *  (the flip card shows it in its own block, never run-on). */
+  cx: string;
   /** Note-level word identity — every direction of a note carries
    *  the same stamp, so a reversed import's two cards collapse into
    *  one word for the vocabulary estimate. */
@@ -86,8 +96,12 @@ export function defaultMapping(col: AnkiCollection): FieldMapping {
     const front = firstRefIndex(nt.frontRefs, nt.fields) ?? 0;
     // first answer-side field that isn't the front; else whatever
     // follows it; single-field note types map the field to both sides
+    // An example-ish field never becomes the translation ([French,
+    // Phrase, English] renders Phrase before English on afmt) — it
+    // goes to the example slot below instead
+    const plainBackRefs = nt.backRefs.filter((r) => !looksLikeExampleField(r));
     let back = -1;
-    for (const ref of nt.backRefs) {
+    for (const ref of plainBackRefs.length > 0 ? plainBackRefs : nt.backRefs) {
       const i = nt.fields.indexOf(ref);
       if (i !== -1 && i !== front) {
         back = i;
@@ -95,9 +109,27 @@ export function defaultMapping(col: AnkiCollection): FieldMapping {
       }
     }
     if (back === -1) back = nt.fields.length > 1 ? (front === 0 ? 1 : 0) : 0;
-    m[nt.id] = { front, back };
+    m[nt.id] = { front, back, example: defaultExampleField(nt, front, back) };
   }
   return m;
+}
+
+/** Field names that mark an example/context field. Generous on
+    purpose — it only sets a default the mapping screen shows. */
+const EXAMPLE_NAME_RE = /(example|exemple|sentence|phrase|context|contexte|usage)/i;
+
+function looksLikeExampleField(name: string): boolean {
+  return EXAMPLE_NAME_RE.test(name);
+}
+
+/** Auto-pick the example field: the first remaining field whose name
+    says example — never the front or the translation itself. */
+function defaultExampleField(nt: AnkiNotetypeInfo, front: number, back: number): number {
+  for (let i = 0; i < nt.fields.length; i++) {
+    if (i === front || i === back) continue;
+    if (looksLikeExampleField(nt.fields[i] ?? "")) return i;
+  }
+  return -1;
 }
 
 function firstRefIndex(refs: string[], fields: string[]): number | null {
@@ -112,6 +144,39 @@ function firstRefIndex(refs: string[], fields: string[]): number | null {
 const CLOZE_RE = /\{\{c(\d+)::(.*?)(?:::([^}]*))?\}\}/gs;
 const SOUND_RE = /\[sound:[^\]]*\]/g;
 const DETAILS_RE = /<details[^>]*>(?:\s*<summary[^>]*>[\s\S]*?<\/summary>)?([\s\S]*?)<\/details>/gi;
+
+/** Pull the embedded <details> example out of a raw answer field:
+ *  the example becomes cx, the rest becomes the translation — they
+ *  must not be cleaned into one run-on string. */
+function splitDetails(raw: string): { rest: string; cx: string } {
+  const noSound = raw.replace(SOUND_RE, "");
+  const hits = [...noSound.matchAll(DETAILS_RE)];
+  if (hits.length === 0) return { rest: noSound, cx: "" };
+  const cx = hits.map((h) => h[1]).join(" ");
+  const rest = noSound.replace(DETAILS_RE, "");
+  return { rest, cx: cleanHtml(cx, "back") };
+}
+
+/** Imports cap the example like mining does — a paragraph is not a
+    flashcard's context line. Cuts at a word boundary. */
+function capExample(s: string): string {
+  if (s.length <= 200) return s;
+  const cut = s.slice(0, 200);
+  return cut.slice(0, Math.max(cut.lastIndexOf(" "), 140)).trimEnd() + "…";
+}
+
+/** Answer side of a note: translation + example, kept apart.
+    `mappedCx` is the explicitly mapped example field's raw content
+    (empty when unmapped); an embedded <details> example wins over
+    it — the details block belongs to this field. */
+function answerSides(rawBack: string, mappedCx: string): { back: string; cx: string } {
+  const { rest, cx: detailsCx } = splitDetails(rawBack);
+  if (detailsCx) {
+    return { back: cleanHtml(rest, "back"), cx: capExample(detailsCx) };
+  }
+  const cx = cleanHtml(mappedCx, "back");
+  return { back: cleanHtml(rest, "back"), cx: cx ? capExample(cx) : "" };
+}
 
 function decodeEntities(s: string): string {
   return s
@@ -148,7 +213,7 @@ function cleanHtml(raw: string, side: Side): string {
 }
 
 /** Front for a cloze note: chosen deletion masked, others revealed. */
-function clozeSides(raw: string): { front: string; back: string } | null {
+function clozeSides(raw: string): { front: string; back: string; cx: string } | null {
   const matches = [...raw.matchAll(CLOZE_RE)];
   if (matches.length === 0) return null;
   const first = matches.reduce((a, b) => (Number(a[1]) <= Number(b[1]) ? a : b));
@@ -160,7 +225,12 @@ function clozeSides(raw: string): { front: string; back: string } | null {
     }
     return inner.trim() || (h?.trim() ? `[${h.trim()}]` : "");
   });
-  return { front: cleanHtml(front, "front"), back: cleanHtml(answer + (hint ? ` (${hint})` : ""), "back") };
+  const { rest, cx } = splitDetails(answer);
+  return {
+    front: cleanHtml(front, "front"),
+    back: cleanHtml(rest + (hint ? ` (${hint})` : ""), "back"),
+    cx: cx ? capExample(cx) : "",
+  };
 }
 
 /** Pick the first field by name with non-empty cleaned content. */
@@ -175,6 +245,17 @@ function firstContent(
     if (idx !== -1 && idx < fields.length) {
       const v = cleanHtml(fields[idx] ?? "", side);
       if (v) return v;
+    }
+  }
+  return "";
+}
+
+/** Raw content of the first named field with any non-empty text. */
+function firstRaw(names: string[], fields: string[], nt: AnkiNotetypeInfo): string {
+  for (const name of names) {
+    const idx = nt.fields.indexOf(name);
+    if (idx !== -1 && idx < fields.length && (fields[idx] ?? "").trim()) {
+      return fields[idx]!;
     }
   }
   return "";
@@ -210,6 +291,7 @@ function toPlanned(card: AnkiCardState, crt: number, now: number): PlannedCard {
     return {
       front: "",
       back: "",
+      cx: "",
       due: normSeconds(card.due, now),
       interval: 0,
       ease: 2.5,
@@ -221,6 +303,7 @@ function toPlanned(card: AnkiCardState, crt: number, now: number): PlannedCard {
     return {
       front: "",
       back: "",
+      cx: "",
       due: reviewDue(card.due, crt, now),
       interval: clamp(card.ivl, 1, 36500),
       ease: clamp((card.factor || 2500) / 1000, EASE_MIN, EASE_MAX),
@@ -229,7 +312,7 @@ function toPlanned(card: AnkiCardState, crt: number, now: number): PlannedCard {
     };
   }
   // new, suspended-new, buried-new — everything else starts fresh
-  return { front: "", back: "", due: now, interval: 0, ease: 2.5, reps: 0, lapses: card.lapses };
+  return { front: "", back: "", cx: "", due: now, interval: 0, ease: 2.5, reps: 0, lapses: card.lapses };
 }
 
 // ─── directions ──────────────────────────────────────────────────────
@@ -286,7 +369,7 @@ export function buildPlan(col: AnkiCollection, mapping: FieldMapping): ImportPla
       const raw = note.fields[choice.front] ?? "";
       const sides = clozeSides(raw) ?? {
         front: cleanHtml(raw, "front"),
-        back: cleanHtml(note.fields[choice.back] ?? "", "back"),
+        ...answerSides(note.fields[choice.back] ?? "", ""),
       };
       if (!sides.front || !sides.back) {
         stats.empty += 1;
@@ -298,7 +381,7 @@ export function buildPlan(col: AnkiCollection, mapping: FieldMapping): ImportPla
         col.crt,
         now,
       );
-      push(deckName, { ...planned, front: sides.front, back: sides.back });
+      push(deckName, { ...planned, front: sides.front, back: sides.back, cx: sides.cx });
       continue;
     }
 
@@ -316,12 +399,18 @@ export function buildPlan(col: AnkiCollection, mapping: FieldMapping): ImportPla
       }
       const choice = mapping[note.mid] ?? fallback[note.mid] ?? { front: 0, back: 0 };
       const front = cleanHtml(note.fields[choice.front] ?? "", "front");
-      const back = cleanHtml(note.fields[choice.back] ?? "", "back");
+      // the example's own field; a field already on another side is
+      // never an example (a translation can't context itself)
+      const exIdx = choice.example ?? -1;
+      const mappedCx = exIdx >= 0 && exIdx !== choice.front && exIdx !== choice.back
+        ? note.fields[exIdx] ?? ""
+        : "";
+      const { back, cx } = answerSides(note.fields[choice.back] ?? "", mappedCx);
       if (!front || !back) {
         stats.empty += 1;
         continue;
       }
-      push(deckName, { ...toPlanned(first, col.crt, now), front, back, word: wordKey(front) });
+      push(deckName, { ...toPlanned(first, col.crt, now), front, back, cx, word: wordKey(front) });
       continue;
     }
 
@@ -342,9 +431,21 @@ export function buildPlan(col: AnkiCollection, mapping: FieldMapping): ImportPla
       const state = note.cards.find((c) => c.ord === dir.ord);
       if (!state) continue;
       const front = firstContent(dir.q, note.fields, nt, "front");
-      const back = firstContent(dir.a.filter((f) => !dir.q.includes(f)), note.fields, nt, "back");
+      // the answer side picks a translation field first: an example
+      // field may sit before it in the template and must never BE the
+      // answer — it goes to the card's separate cx slot instead
+      const backFields = dir.a.filter((f) => !dir.q.includes(f));
+      const cxField = backFields.find((f) => looksLikeExampleField(f));
+      const plainBack = backFields.filter((f) => !looksLikeExampleField(f));
+      const rawBack = firstRaw(
+        plainBack.length > 0 ? plainBack : backFields,
+        note.fields,
+        nt,
+      );
+      const mappedCx = cxField ? firstRaw([cxField], note.fields, nt) : "";
+      const { back, cx } = answerSides(rawBack, mappedCx);
       if (!front || !back) continue;
-      push(deckName, { ...toPlanned(state, col.crt, now), front, back, word: noteWord || undefined });
+      push(deckName, { ...toPlanned(state, col.crt, now), front, back, cx, word: noteWord || undefined });
       imported += 1;
     }
     if (imported === 0) stats.empty += 1;
@@ -364,19 +465,23 @@ export function samplesFor(
   col: AnkiCollection,
   mapping: FieldMapping,
   nt: AnkiNotetypeInfo,
-): Array<{ label: string; front: string; back: string }> {
+): Array<{ label: string; front: string; back: string; cx: string }> {
   const fallback = defaultMapping(col);
   const dirs = nt.cloze ? [] : directionsOf(nt);
-  const out: Array<{ label: string; front: string; back: string }> = [];
+  const out: Array<{ label: string; front: string; back: string; cx: string }> = [];
 
   if (dirs.length <= 1) {
     const choice = mapping[nt.id] ?? fallback[nt.id] ?? { front: 0, back: 0 };
     for (const note of col.notes) {
       if (note.mid !== nt.id) continue;
       const front = cleanHtml(note.fields[choice.front] ?? "", "front");
-      const back = cleanHtml(note.fields[choice.back] ?? "", "back");
+      const exIdx = choice.example ?? -1;
+      const mappedCx = exIdx >= 0 && exIdx !== choice.front && exIdx !== choice.back
+        ? note.fields[exIdx] ?? ""
+        : "";
+      const { back, cx } = answerSides(note.fields[choice.back] ?? "", mappedCx);
       if (front && back) {
-        out.push({ label: nt.name, front, back });
+        out.push({ label: nt.name, front, back, cx });
         break;
       }
     }
@@ -387,9 +492,18 @@ export function samplesFor(
     for (const note of col.notes) {
       if (note.mid !== nt.id) continue;
       const front = firstContent(dir.q, note.fields, nt, "front");
-      const back = firstContent(dir.a.filter((f) => !dir.q.includes(f)), note.fields, nt, "back");
+      const backFields = dir.a.filter((f) => !dir.q.includes(f));
+      const cxField = backFields.find((f) => looksLikeExampleField(f));
+      const plainBack = backFields.filter((f) => !looksLikeExampleField(f));
+      const rawBack = firstRaw(
+        plainBack.length > 0 ? plainBack : backFields,
+        note.fields,
+        nt,
+      );
+      const mappedCx = cxField ? firstRaw([cxField], note.fields, nt) : "";
+      const { back, cx } = answerSides(rawBack, mappedCx);
       if (front && back) {
-        out.push({ label: dir.name || `Card ${dir.ord + 1}`, front, back });
+        out.push({ label: dir.name || `Card ${dir.ord + 1}`, front, back, cx });
         break;
       }
     }

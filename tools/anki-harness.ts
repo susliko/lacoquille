@@ -109,7 +109,7 @@ async function main() {
     const { ct, col } = await load("schema18.apkg");
     ok(ct.variant === "anki21b", "variant is anki21b", ct.variant);
     ok(ct.mediaCount === 2, "media count from protobuf map", ct.mediaCount);
-    ok(col.notetypes.length === 3, "three notetypes", col.notetypes.map((n) => n.name));
+    ok(col.notetypes.length === 4, "four notetypes", col.notetypes.map((n) => n.name));
     const cloze = col.notetypes.find((n) => n.cloze);
     ok(!!cloze && cloze.name === "Cloze French", "cloze flag from config type", cloze?.name);
     ok(cloze?.fields.length === 2, "cloze fields from fields table", cloze?.fields);
@@ -152,19 +152,37 @@ async function main() {
     ok(plan.stats.cloze === 1, "cloze counted", plan.stats);
 
     // ── THE fix: reversed note types import both directions ──
-    ok(plan.decks[0].cards.length === 4, "reversed note → two cards", plan.decks[0].cards.length);
+    ok(plan.decks[0].cards.length === 5, "reversed note → two cards, example note → one", plan.decks[0].cards.length);
     const [frToEn, enToFr] = [plan.decks[0].cards[2], plan.decks[0].cards[3]];
     ok(frToEn?.front === "La souris", "direction 1 front", frToEn);
+    ok(frToEn?.back === "Mouse", "direction 1 back: translation alone — not run-on", frToEn?.back);
     ok(
-      frToEn?.back === "Mouse La souris mange du fromage.",
-      "direction 1 back: details unwrapped onto the answer",
-      frToEn?.back,
+      frToEn?.cx === "La souris mange du fromage.",
+      "direction 1 example in its own slot, out of the back",
+      frToEn?.cx,
     );
     ok(frToEn?.interval === 12 && frToEn?.ease === 2.5, "direction 1 keeps its own schedule", frToEn);
     ok(enToFr?.front === "Mouse", "THE regression: reversed front has no French left", enToFr);
     ok(enToFr?.back === "La souris", "reversed back is the French word", enToFr);
+    ok(enToFr?.cx === "", "reversed front stripped the example with it", enToFr?.cx);
     ok(enToFr?.interval === 321 && enToFr?.ease === 2.65, "reversed card keeps ITS schedule", enToFr);
     ok(plan.stats.multiDir === 1, "multi-direction disclosure counts", plan.stats);
+
+    // ── THE example field: translation and phrase stay apart ──
+    const exNt = col.notetypes.find((n) => n.name === "Vocab + example")!;
+    ok(
+      JSON.stringify(exNt.fields) === JSON.stringify(["French", "Phrase", "English"]),
+      "example notetype fields",
+      exNt.fields,
+    );
+    const mapEx = defaultMapping(col);
+    ok(mapEx[exNt.id].front === 0 && mapEx[exNt.id].back === 2, "back is the translation field, not the phrase", mapEx[exNt.id]);
+    ok(mapEx[exNt.id].example === 1, "example field auto-picked by name (Phrase)", mapEx[exNt.id]);
+    const exCard = plan.decks[0].cards[4];
+    ok(exCard?.front === "un chat" && exCard?.back === "a cat", "translation unmangled on the back", exCard);
+    ok(exCard?.cx === "Le chat dort.", "phrase in the separate cx slot, never run-on", exCard?.cx);
+    ok(exCard?.interval === 21, "example card schedule carried", exCard);
+    ok(basic?.cx === "", "no example field → empty cx", basic?.cx);
   }
 
   // ── export without scheduling ─────────────────────────────────
@@ -184,7 +202,7 @@ async function main() {
     const { ct, col } = await load("colpkg.tar.zst");
     ok(ct.kind === "tar+zstd", "tar container", ct.kind);
     ok(ct.variant === "anki21b", "collection found inside tar");
-    ok(col.notes.length === 3, "notes read through tar path", col.notes.length);
+    ok(col.notes.length === 4, "notes read through tar path", col.notes.length);
   }
 
   // ── corrupt package errors kindly ─────────────────────────────
@@ -252,15 +270,22 @@ async function main() {
 
     // re-import with corrected backs — the fix-my-bad-import path:
     // same fronts, different backs → every card updates in place,
-    // no new deck, schedules untouched
+    // no new deck, schedules untouched. The example rides the same
+    // repair: cards imported before the example slot existed get
+    // theirs filled on re-import.
     const corrected = buildPlan(col, defaultMapping(col));
-    for (const d of corrected.decks) for (const c of d.cards) c.back = `${c.back} — corrected`;
+    for (const d of corrected.decks)
+      for (const c of d.cards) {
+        c.back = `${c.back} — corrected`;
+        if (!c.cx) c.cx = "phrase d'exemple";
+      }
     const r3 = commitAnkiImport(corrected.decks);
     ok(r3.added === 0 && r3.updated === 3 && r3.decksCreated === 0, "corrected re-import updates backs", r3);
     const after = readVocab();
     ok(after.decks.length === 1, "still one deck — no duplicates");
     const cards = Object.values(after.cards);
     ok(cards.every((c) => c.back.endsWith("— corrected")), "backs corrected in place", cards.map((c) => c.back));
+    ok(cards.every((c) => c.cx === "phrase d'exemple"), "cx repaired in place", cards.map((c) => c.cx));
     const reviewCard = cards.find((c) => c.front === "une goéland")!;
     ok(reviewCard.interval === 12 && reviewCard.due === CRT + 1234 * DAY, "schedule untouched by the update", reviewCard);
 
@@ -268,7 +293,7 @@ async function main() {
     // never fork a second "French" (the two-decks regression)
     const extended = buildPlan(col, defaultMapping(col));
     extended.decks[0].cards.push({
-      front: "la mouette", back: "the seagull — new direction",
+      front: "la mouette", back: "the seagull — new direction", cx: "La mouette vole.",
       due: CRT + 321 * DAY, interval: 321, ease: 2.5, reps: 3, lapses: 0,
     });
     const r4 = commitAnkiImport(extended.decks);

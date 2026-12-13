@@ -211,6 +211,10 @@ export function clearSessionCounter(): void {
 export interface PlannedCard {
   front: string;
   back: string;
+  /** Example / context sentence — the card's separate cx slot
+   *  (imports: the mapped example field or an embedded example;
+   *  mining: the source sentence). */
+  cx?: string;
   /** Note-level word identity (imports stamp both directions). */
   word?: string;
   due: number;
@@ -258,14 +262,19 @@ export function commitAnkiImport(
         // a front decided earlier in THIS commit is a within-plan
         // duplicate — its differing back must not flip the stored one.
         // Word repair rides the same update: a re-import stamps the
-        // note-level word on cards imported before it existed.
+        // note-level word on cards imported before it existed. The
+        // example repairs too — re-importing after picking an example
+        // field un-mangles cards whose translation arrived run-on.
         const backDiffers = !seen.has(key) && existing.back.trim() !== back;
         const wordDiffers = !seen.has(key) && !!p.word && existing.word !== p.word;
-        if (backDiffers || wordDiffers) {
+        const cx = (p.cx ?? "").trim();
+        const cxDiffers = !seen.has(key) && existing.cx.trim() !== cx;
+        if (backDiffers || wordDiffers || cxDiffers) {
           s.cards[existing.id] = {
             ...existing,
             back: backDiffers ? back : existing.back,
             word: p.word || existing.word,
+            cx: cxDiffers ? cx : existing.cx,
           };
           planUpdated += 1;
         }
@@ -312,7 +321,7 @@ export function commitAnkiImport(
         front: p.front.trim(),
         back: p.back.trim(),
         word: p.word || undefined,
-        cx: "",
+        cx: (p.cx ?? "").trim(),
         due: p.due,
         interval: p.interval,
         ease: p.ease,

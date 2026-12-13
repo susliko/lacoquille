@@ -118,7 +118,7 @@ export default function AnkiImport() {
     (e.currentTarget as HTMLInputElement).value = ""; // re-picking the same file must still fire
   };
 
-  const setField = (mid: number, side: "front" | "back", ord: number) =>
+  const setField = (mid: number, side: "front" | "back" | "example", ord: number) =>
     setMapping({ ...mapping(), [mid]: { ...mapping()[mid], [side]: ord } });
 
   const runImport = () => {
@@ -304,6 +304,19 @@ export default function AnkiImport() {
                               </For>
                             </select>
                           </div>
+                          <div class="ai-map">
+                            <span class="k">Example</span>
+                            <select
+                              class="ai-sel"
+                              value={mapping()[nt.id]?.example ?? -1}
+                              onChange={(e) => setField(nt.id, "example", Number(e.currentTarget.value))}
+                            >
+                              <option value={-1}>— none —</option>
+                              <For each={nt.fields}>
+                                {(f, i) => <option value={i()}>{f || `field ${i() + 1}`}</option>}
+                              </For>
+                            </select>
+                          </div>
                         </>
                       }
                     >
@@ -338,6 +351,9 @@ export default function AnkiImport() {
                         <span class="v">
                           <b>{sample.front}</b>
                           <span>{sample.back}</span>
+                          <Show when={sample.cx}>
+                            <span class="x">{sample.cx}</span>
+                          </Show>
                         </span>
                       </div>
                     )}
@@ -347,7 +363,8 @@ export default function AnkiImport() {
             </For>
             <p class="ai-note">
               Cards are drilled the way Anki drills them: see the front, reveal the back, rate
-              yourself. Same word twice across decks? It's kept once.
+              yourself. An example field is kept apart on the card — it never runs into the
+              translation. Same word twice across decks? It's kept once.
             </p>
           </section>
 

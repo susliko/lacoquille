@@ -2471,6 +2471,12 @@ article {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* the example sample line — muted like the card's cx block */
+.ai-sample .v .x {
+  color: var(--muted);
+  font-weight: 500;
+  font-style: italic;
+}
 .ai-error {
   margin: 14px 2px 0;
   padding: 12px 14px;
@@ -2734,6 +2740,8 @@ article {
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  justify-content: safe center; /* a long example scrolls, not clips */
+  overflow-y: auto;
   gap: 14px;
   padding: 26px;
   backface-visibility: hidden;
@@ -2766,12 +2774,17 @@ article {
   overflow-wrap: break-word;
 }
 .vback-none { color: var(--faint); font-weight: 600; }
+/* the example — its own white card on the blue back face (prototype
+   .cx): translation above, example below, never one run-on string */
 .vcx {
   font-size: 14px;
   font-weight: 500;
   line-height: 1.45;
   color: var(--muted);
   max-width: 320px;
+  padding: 11px 14px;
+  border-radius: 13px;
+  background: var(--card);
 }
 .vcx b { color: var(--navy); font-weight: 800; }
 .vfront-sm {
@@ -2940,7 +2953,7 @@ main.screen-enter { animation: screen-fade-in var(--dur-fade) var(--ease-emph-de
 
 :is(.ph-iconbtn, .ph-go, .gg-cell, .v-btn, .drill-btn, .drill-btn-ghost,
     .drill-submit, .drill-end-btn, .drill-accent, .drill-back, .drill-choice,
-    .drill-continue, .ex-btn, .ex-close, .ex-teach-link, .ex-done-again,
+    .drill-continue, .ex-btn, .ex-close, .ex-done-again,
     .km-cta, .km-tab, .deckchip, .cap-chip, .cap-link,
     .speed-pill, .person-pill, .mode-tab, .literary-toggle,
     .verb-dropdown-trigger, .verb-dropdown-item, .vrate, .back-link,
@@ -2951,7 +2964,7 @@ main.screen-enter { animation: screen-fade-in var(--dur-fade) var(--ease-emph-de
 }
 :is(.ph-iconbtn, .ph-go, .gg-cell, .v-btn, .drill-btn, .drill-btn-ghost,
     .drill-submit, .drill-end-btn, .drill-accent, .drill-back, .drill-choice,
-    .drill-continue, .ex-btn, .ex-close, .ex-teach-link, .ex-done-again,
+    .drill-continue, .ex-btn, .ex-close, .ex-done-again,
     .km-cta, .km-tab, .deckchip, .cap-chip, .cap-link,
     .speed-pill, .person-pill, .mode-tab, .literary-toggle,
     .verb-dropdown-trigger, .verb-dropdown-item, .vrate, .back-link,
@@ -2968,7 +2981,7 @@ main.screen-enter { animation: screen-fade-in var(--dur-fade) var(--ease-emph-de
 }
 :is(.ph-iconbtn, .ph-go, .gg-cell, .v-btn, .drill-btn, .drill-btn-ghost,
     .drill-submit, .drill-end-btn, .drill-accent, .drill-back, .drill-choice,
-    .drill-continue, .ex-btn, .ex-close, .ex-teach-link, .ex-done-again,
+    .drill-continue, .ex-btn, .ex-close, .ex-done-again,
     .km-cta, .km-tab, .deckchip, .cap-chip, .cap-link,
     .speed-pill, .person-pill, .mode-tab, .literary-toggle,
     .verb-dropdown-trigger, .verb-dropdown-item, .vrate, .back-link,
@@ -2979,7 +2992,7 @@ main.screen-enter { animation: screen-fade-in var(--dur-fade) var(--ease-emph-de
 }
 :is(.ph-iconbtn, .ph-go, .gg-cell, .v-btn, .drill-btn, .drill-btn-ghost,
     .drill-submit, .drill-end-btn, .drill-accent, .drill-back, .drill-choice,
-    .drill-continue, .ex-btn, .ex-close, .ex-teach-link, .ex-done-again,
+    .drill-continue, .ex-btn, .ex-close, .ex-done-again,
     .km-cta, .km-tab, .deckchip, .cap-chip, .cap-link,
     .speed-pill, .person-pill, .mode-tab, .literary-toggle,
     .verb-dropdown-trigger, .verb-dropdown-item, .vrate, .back-link,
